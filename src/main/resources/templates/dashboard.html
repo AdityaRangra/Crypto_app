@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Crypto Quant Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased">
+
+<nav class="border-b border-slate-800 bg-slate-900/50 backdrop-blur sticky top-0 z-50 px-6 py-4 flex justify-between items-center">
+    <div class="flex items-center space-x-3">
+        <div class="w-8 h-8 bg-emerald-500 rounded-lg flex items-center justify-center font-bold text-slate-950">Q</div>
+        <span class="text-lg font-bold tracking-wider uppercase">QuantMarket</span>
+    </div>
+    <span class="text-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2.5 py-1 rounded-full font-mono">Live Feed (Free Tier)</span>
+</nav>
+
+<main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <header class="mb-10">
+        <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl text-white">Market Core Overview</h1>
+        <p class="mt-2 text-sm text-slate-400">Top 20 digital assets sorted by market capitalization performance indices.</p>
+    </header>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div th:each="crypto : ${cryptos}" class="group relative bg-slate-900 border border-slate-800 rounded-xl p-5 hover:border-slate-700 hover:bg-slate-850 transition-all duration-300 flex flex-col justify-between">
+            <div>
+                <div class="flex justify-between items-start mb-4">
+                    <div>
+                        <span class="text-xs font-mono text-slate-500" th:text="'#' + ${crypto.cmcRank}">#1</span>
+                        <h2 class="text-lg font-bold text-white group-hover:text-emerald-400 transition-colors" th:text="${crypto.name}">Bitcoin</h2>
+                        <span class="text-xs font-mono tracking-wider text-slate-400 uppercase" th:text="${crypto.symbol}">BTC</span>
+                    </div>
+
+                    <span th:with="change=${crypto.getUsdQuote().percentChange24h}"
+                          th:class="${change >= 0} ? 'px-2 py-1 text-xs font-mono rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'px-2 py-1 text-xs font-mono rounded bg-rose-500/10 text-rose-400 border border-rose-500/20'"
+                          th:text="${change >= 0 ? '+' : ''} + ${#numbers.formatDecimal(change, 1, 2)} + '%'">
+                            +0.00%
+                        </span>
+                </div>
+
+                <div class="my-4">
+                    <div class="text-2xl font-mono font-bold tracking-tight text-white"
+                         th:text="'$' + ${#numbers.formatDecimal(crypto.getUsdQuote().price, 1, 'COMMA', 2, 'POINT')}">
+                        $0.00
+                        </span>
+                    </div>
+                </div>
+
+                <a th:href="@{'/crypto/' + ${crypto.symbol}}"
+                   class="mt-4 w-full block text-center bg-slate-800 group-hover:bg-emerald-500 group-hover:text-slate-950 text-slate-300 font-medium py-2.5 px-4 rounded-lg text-sm transition-all duration-200">
+                    Analyze Asset Metrics
+                </a>
+            </div>
+        </div>
+</main>
+
+</body>
+</html>

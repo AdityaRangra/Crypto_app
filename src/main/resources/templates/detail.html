@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="${crypto.name} + ' Live Analytics Stream'">Asset Metrics</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased">
+
+<nav class="border-b border-slate-800 bg-slate-900/50 backdrop-blur px-6 py-4">
+    <a href="/" class="inline-flex items-center space-x-2 text-sm text-slate-400 hover:text-white transition-colors">
+        <span>← Return to Overview</span>
+    </a>
+</nav>
+
+<main class="max-w-5xl mx-auto px-4 py-12">
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between border-b border-slate-800 pb-8 mb-8">
+        <div class="flex items-center space-x-4">
+            <div class="bg-slate-800 p-4 rounded-xl border border-slate-700">
+                <span id="crypto-symbol-badge" class="text-2xl font-mono font-bold text-emerald-400" th:text="${crypto.symbol}">BTC</span>
+            </div>
+            <div>
+                <div class="flex items-center space-x-2">
+                    <h1 class="text-4xl font-extrabold tracking-tight text-white" th:text="${crypto.name}">Bitcoin</h1>
+                    <span class="text-xs font-mono bg-slate-800 text-slate-400 px-2 py-0.5 rounded" th:text="'Rank #' + ${crypto.cmcRank}">Rank #1</span>
+                </div>
+                <p class="text-sm text-slate-400 mt-1 font-mono">Real-time Stream Pipeline Engine Active</p>
+            </div>
+        </div>
+
+        <div class="mt-6 md:mt-0 text-left md:text-right">
+            <div id="live-price-container" class="text-4xl font-mono font-bold text-white tracking-tight transition-all duration-200"
+                 th:text="'$' + ${#numbers.formatDecimal(crypto.getUsdQuote().price, 1, 'COMMA', 2, 'POINT')}">
+                $0.00
+            </div>
+            <p class="text-xs text-slate-500 mt-1">Live Updating via Local WebSocket Pipeline</p>
+        </div>
+    </div>
+
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-6 mb-8">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-400">Live Volatility Chart (Real-Time Ticks)</h3>
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping"></span>
+        </div>
+        <div class="h-72 w-full">
+            <canvas id="realtimeChart"></canvas>
+        </div>
+    </div>
+
+    <h2 class="text-lg font-semibold text-slate-300 mb-4 tracking-wide uppercase">Valuation Core Data Points</h2>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+            <div class="text-xs font-medium text-slate-500 uppercase tracking-wider">Market Capitalization</div>
+            <div class="text-xl font-mono font-semibold mt-2 text-white" th:text="'$' + ${#numbers.formatDecimal(crypto.getUsdQuote().marketCap, 1, 'COMMA', 0, 'POINT')}">$0</div>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+            <div class="text-xs font-medium text-slate-500 uppercase tracking-wider">24h Elastic Volumetric Flow</div>
+            <div class="text-xl font-mono font-semibold mt-2 text-white" th:text="'$' + ${#numbers.formatDecimal(crypto.getUsdQuote().volume24h, 1, 'COMMA', 0, 'POINT')}">$0</div>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+            <div class="text-xs font-medium text-slate-500 uppercase tracking-wider">24 Hour Delta Elasticity Variance</div>
+            <span id="live-change-24h" th:with="change=${crypto.getUsdQuote().percentChange24h}"
+                  th:class="${change >= 0} ? 'text-xl font-mono font-bold text-emerald-400 mt-2 block' : 'text-xl font-mono font-bold text-rose-400 mt-2 block'"
+                  th:text="${change >= 0 ? '+' : ''} + ${#numbers.formatDecimal(change, 1, 2)} + '%'">0%</span>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+            <div class="text-xs font-medium text-slate-500 uppercase tracking-wider">Current Circulating Supply</div>
+            <div class="text-xl font-mono font-semibold mt-2 text-white" th:text="${#numbers.formatDecimal(crypto.circulatingSupply, 1, 'COMMA', 0, 'POINT')} + ' ' + ${crypto.symbol}">0</div>
+        </div>
+    </div>
+</main>
+
+<script th:inline="javascript">
+    const cryptoSymbol = [[${crypto.symbol}]].toUpperCase();
+    const initialPrice = [[${crypto.getUsdQuote().price}]];
+
+    // --- 1. Chart.js Initialization Configuration ---
+    const ctx = document.getElementById('realtimeChart').getContext('2d');
+    const labels = [new Date().toLocaleTimeString()];
+    const dataPoints = [initialPrice];
+
+    const chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: `${cryptoSymbol} Spot Value`,
+                data: dataPoints,
+                borderColor: '#10b981', // Tailwind Emerald-500
+                backgroundColor: 'rgba(16, 185, 129, 0.05)',
+                borderWidth: 2,
+                tension: 0.3,
+                pointRadius: 2,
+                fill: true
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { grid: { color: '#1e293b' }, ticks: { color: '#94a3b8' } },
+                y: { grid: { color: '#1e293b' }, ticks: { color: '#94a3b8' } }
+            }
+        }
+    });
+
+    // --- 2. WebSocket & STOMP Configuration Implementation ---
+    function connectWebSocket() {
+        const socket = new SockJS('/crypto-websocket');
+        const stompClient = Stomp.over(socket);
+
+        // Suppress log noise in console
+        stompClient.debug = null;
+
+        stompClient.connect({}, function (frame) {
+            // Subscribe directly to the topic stream for this specific cryptocurrency asset
+            stompClient.subscribe('/topic/live-prices/' + cryptoSymbol, function (messageOutput) {
+                const data = JSON.parse(messageOutput.body);
+
+                // Format structural display fields
+                const currentPrice = data.price;
+                const change24h = data.change24h;
+                const timeString = new Date(data.timestamp).toLocaleTimeString();
+
+                // Update UI text values instantly
+                const priceContainer = document.getElementById('live-price-container');
+                priceContainer.innerText = '$' + currentPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+                const changeBadge = document.getElementById('live-change-24h');
+                changeBadge.innerText = (change24h >= 0 ? '+' : '') + change24h.toFixed(2) + '%';
+                if (change24h >= 0) {
+                    changeBadge.className = 'text-xl font-mono font-bold text-emerald-400 mt-2 block';
+                } else {
+                    changeBadge.className = 'text-xl font-mono font-bold text-rose-400 mt-2 block';
+                }
+
+                // Append running tick directly to chart
+                labels.push(timeString);
+                dataPoints.push(currentPrice);
+
+                // Maintain max viewport capacity of 15 data streams at once
+                if (labels.length > 15) {
+                    labels.shift();
+                    dataPoints.shift();
+                }
+
+                chart.update();
+            });
+        }, function(error) {
+            // Retry connection automatically if dropped
+            setTimeout(connectWebSocket, 5000);
+        });
+    }
+
+    // Initialize connection
+    connectWebSocket();
+</script>
+</body>
+</html>
